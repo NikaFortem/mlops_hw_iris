@@ -1,0 +1,16 @@
+# Parameters for the HW2 grading script.
+# transport / port / request are certain. The format of the extra-task fields
+# (updateImage, hpa, db) was inferred from the grader binary; confirm it with
+# the instructor.
+transport: http
+port: 8080
+request: examples/request.json
+
+# Extra 6: second image for the update/rollback check (differs in metadata "versions").
+updateImage: ghcr.io/nikafortem/iris-oip:2.0.0
+
+# Extra 7: HPA from 2 to 3 replicas by CPU (k8s/hpa.yaml).
+hpa: true
+
+# Extra 8: feature store parameters.
+db: db.json

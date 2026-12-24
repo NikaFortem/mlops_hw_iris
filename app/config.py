@@ -1,7 +1,8 @@
 """Service settings, read once from environment variables.
 
-MODEL_NAME and MODEL_PATH can be overridden at run time.
-MODEL_VERSION is baked into the image at build time (from the git tag in CI).
+MODEL_NAME and MODEL_PATH come from the ConfigMap in Kubernetes (HW2).
+MODEL_VERSION is baked into the image at build time, so two images differ
+in their metadata (HW2 update/rollback task).
 """
 
 from __future__ import annotations
@@ -34,6 +35,14 @@ class Settings:
     max_batch: int
     max_body_bytes: int
     model_wait_seconds: float
+    # Optional feature store (Redis) for HW2 extra task.
+    redis_host: str
+    redis_port: int
+    redis_db: int
+    redis_username: str
+    redis_password: str
+    redis_timeout: float
+    feature_key_prefix: str
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -46,7 +55,14 @@ class Settings:
             max_batch=_int("MAX_BATCH", 256),
             max_body_bytes=_int("MAX_BODY_BYTES", 1_000_000),
             # How long the background loader keeps retrying while the model file
-            # is missing or broken.
+            # is missing or broken (e.g. the download Job is still running).
             # 0 means retry forever; readiness stays 503 until the model loads.
             model_wait_seconds=_float("MODEL_WAIT_SECONDS", 0),
+            redis_host=os.getenv("REDIS_HOST", ""),
+            redis_port=_int("REDIS_PORT", 6379),
+            redis_db=_int("REDIS_DB", 0),
+            redis_username=os.getenv("REDIS_USERNAME", ""),
+            redis_password=os.getenv("REDIS_PASSWORD", ""),
+            redis_timeout=_float("REDIS_TIMEOUT", 2.0),
+            feature_key_prefix=os.getenv("FEATURE_KEY_PREFIX", ""),
         )

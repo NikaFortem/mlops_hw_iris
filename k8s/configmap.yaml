@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inference-config
+  labels:
+    app: inference
+data:
+  # Returned as "name" in /v2/models/{MODEL_NAME}; requests go to /v2/models/<MODEL_NAME>/infer.
+  MODEL_NAME: iris
+  # File on the PVC "inference-data" that the Job "model-download" fills.
+  MODEL_PATH: /mnt/models/iris.onnx
+  # Feature store (extra task 8). The grader's Redis service is assumed to be
+  # called "hw2-check-redis"; the password comes from the Secret "inference-db".
+  REDIS_HOST: hw2-check-redis
+  REDIS_PORT: "6379"

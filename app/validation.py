@@ -115,6 +115,7 @@ def parse_infer_request(
     inputs: list[TensorSpec],
     outputs: list[TensorSpec],
     max_batch: int,
+    allow_missing_inputs: bool = False,
 ) -> ParsedRequest:
     if not isinstance(body, dict):
         raise RequestError("request body must be a JSON object")
@@ -131,9 +132,11 @@ def parse_infer_request(
 
     specs = {s.name: s for s in inputs}
     raw_inputs = body.get("inputs")
+    if raw_inputs is None and allow_missing_inputs:
+        raw_inputs = []
     if not isinstance(raw_inputs, list):
         raise RequestError("'inputs' must be a list")
-    if not raw_inputs:
+    if not raw_inputs and not allow_missing_inputs:
         raise RequestError("'inputs' must not be empty")
     if len(raw_inputs) > len(specs):
         raise RequestError(f"too many inputs: model expects {len(specs)}")
@@ -173,9 +176,10 @@ def parse_infer_request(
             )
         feeds[name] = _check_values(name, spec, flat).reshape(shape)
 
-    missing = [n for n in specs if n not in feeds]
-    if missing:
-        raise RequestError(f"missing inputs: {missing}")
+    if not allow_missing_inputs:
+        missing = [n for n in specs if n not in feeds]
+        if missing:
+            raise RequestError(f"missing inputs: {missing}")
 
     output_names = None
     raw_outputs = body.get("outputs")

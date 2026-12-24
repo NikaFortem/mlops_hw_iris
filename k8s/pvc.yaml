@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: inference-data
+  labels:
+    app: inference
+spec:
+  # Dynamic provisioning through the cluster's default StorageClass
+  # (local-path in kind/k3s, standard in minikube). No hand-made PV.
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 64Mi

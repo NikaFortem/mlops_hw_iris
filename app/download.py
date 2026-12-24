@@ -1,9 +1,9 @@
-"""Model download from Hugging Face with a SHA256 check.
+"""Model download for the Kubernetes Job `model-download` (HW2).
 
-Used at image build time (see Dockerfile) and in CI. Downloads MODEL_URL to
-MODEL_PATH and checks MODEL_SHA256. If the file is already there with the
-right checksum, nothing is downloaded. If the download fails and
-FALLBACK_PATH exists, that copy is used.
+Downloads MODEL_URL to MODEL_PATH (on the PVC) and checks MODEL_SHA256.
+If the file is already there with the right checksum, nothing is downloaded,
+so a re-run of the Job is cheap. If the network is unavailable and
+FALLBACK_PATH exists (the copy baked into the image), that copy is used.
 
     python -m app.download
 """
@@ -51,7 +51,7 @@ def download(url: str, dest: str, expected_sha: str, timeout: float = 60) -> Non
 
 def main() -> int:
     url = os.getenv("MODEL_URL", DEFAULT_URL)
-    dest = os.getenv("MODEL_PATH", "/app/model/iris.onnx")
+    dest = os.getenv("MODEL_PATH", "/mnt/models/iris.onnx")
     expected = os.getenv("MODEL_SHA256", DEFAULT_SHA256)
     fallback = os.getenv("FALLBACK_PATH", "/app/model/iris.onnx")
 

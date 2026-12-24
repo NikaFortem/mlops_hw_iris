@@ -2,6 +2,8 @@ import copy
 import json
 import math
 import random
+import socket
+import threading
 
 import pytest
 from fastapi.testclient import TestClient
@@ -139,6 +141,7 @@ def _mutations(signature):
         "binary data": m(set_in("parameters", {"binary_data_size": 16})),
         "unknown output": m(lambda r: r.__setitem__("outputs", [{"name": "bogus"}])),
         "outputs not list": m(lambda r: r.__setitem__("outputs", "x")),
+        "feature key without store": m(lambda r: r.__setitem__("parameters", {"feature_key": "k"})),
     }
 
 
@@ -209,6 +212,73 @@ def test_model_name_and_version_come_from_settings(model_path):
         meta = c.get("/v2/models/iris-v2").json()
         assert meta["name"] == "iris-v2" and meta["versions"] == ["2"]
         assert c.get("/v2/models/iris").status_code == 404
+
+
+# ---------------- feature store (HW2 extra) ----------------
+
+class FakeRedis:
+    """Minimal RESP server: AUTH <password>, GET <key>."""
+
+    def __init__(self, password: str):
+        self.password, self.data = password, {}
+        self.sock = socket.socket()
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen()
+        self.port = self.sock.getsockname()[1]
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self):
+        while True:
+            conn, _ = self.sock.accept()
+            threading.Thread(target=self._handle, args=(conn,), daemon=True).start()
+
+    def _handle(self, conn):
+        f = conn.makefile("rb")
+        authed = False
+        while True:
+            line = f.readline()
+            if not line:
+                return
+            n = int(line[1:])
+            args = []
+            for _ in range(n):
+                size = int(f.readline()[1:])
+                args.append(f.read(size + 2)[:-2].decode())
+            cmd = args[0].upper()
+            if cmd == "AUTH":
+                authed = args[-1] == self.password
+                conn.sendall(b"+OK\r\n" if authed else b"-WRONGPASS invalid password\r\n")
+            elif not authed:
+                conn.sendall(b"-NOAUTH Authentication required.\r\n")
+            elif cmd == "GET":
+                v = self.data.get(args[1])
+                conn.sendall(b"$-1\r\n" if v is None else f"${len(v)}\r\n{v}\r\n".encode())
+
+
+def test_feature_store(model_path, signature):
+    redis = FakeRedis("s3cret")
+    settings = make_settings(model_path, redis_host="127.0.0.1", redis_port=redis.port,
+                             redis_password="s3cret")
+    with TestClient(create_app(settings)) as c:
+        wait_ready(c)
+        req = {"parameters": {"feature_key": "flower:1"}}
+
+        assert c.post("/v2/models/iris/infer", json=req).status_code == 404  # no such key
+
+        redis.data["flower:1"] = json.dumps([-1.0, 0.9, -1.3, -1.3])  # setosa-like
+        a = c.post("/v2/models/iris/infer", json=req).json()["outputs"][0]["data"]
+        redis.data["flower:1"] = json.dumps([1.0, 0.0, 1.0, 1.1])  # virginica-like
+        b = c.post("/v2/models/iris/infer", json=req).json()["outputs"][0]["data"]
+        assert a.index(max(a)) != b.index(max(b))
+
+        redis.data["flower:1"] = "[1, 2]"
+        assert c.post("/v2/models/iris/infer", json=req).status_code == 422
+
+    wrong = make_settings(model_path, redis_host="127.0.0.1", redis_port=redis.port, redis_password="nope")
+    with TestClient(create_app(wrong)) as c:
+        wait_ready(c)
+        r = c.post("/v2/models/iris/infer", json={"parameters": {"feature_key": "flower:1"}})
+        assert r.status_code == 503
 
 
 def test_download_uses_fallback_and_skips_existing(tmp_path, model_path, monkeypatch):

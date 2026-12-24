@@ -20,6 +20,7 @@ import uuid
 from contextlib import asynccontextmanager
 from typing import Any
 
+import numpy as np
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -27,6 +28,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import Settings
+from .features import FeatureStoreError, RedisFeatureStore
 from .model import ModelLoadError, OnnxModel
 from .validation import RequestError, parse_infer_request
 
@@ -115,6 +117,12 @@ def _error(status: int, message: str) -> JSONResponse:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     holder = ModelHolder(settings)
+    store = (
+        RedisFeatureStore(settings.redis_host, settings.redis_port, settings.redis_db,
+                          settings.redis_username, settings.redis_password,
+                          settings.redis_timeout, settings.feature_key_prefix)
+        if settings.redis_host else None
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -208,7 +216,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise RequestError("request body is not valid JSON")
 
     def infer_sync(model: OnnxModel, body: Any) -> dict:
-        parsed = parse_infer_request(body, model.inputs, model.outputs, settings.max_batch)
+        params = body.get("parameters") if isinstance(body, dict) else None
+        feature_key = params.get("feature_key") if isinstance(params, dict) else None
+        parsed = parse_infer_request(body, model.inputs, model.outputs, settings.max_batch,
+                                     allow_missing_inputs=feature_key is not None)
+        response_params: dict[str, Any] = {}
+
+        if feature_key is not None:
+            if not isinstance(feature_key, str) or not feature_key or len(feature_key) > 256:
+                raise RequestError("'parameters.feature_key' must be a non-empty string")
+            if store is None:
+                raise RequestError("feature store is not configured")
+            if len(model.inputs) != 1 or len(model.inputs[0].shape) != 2 or model.inputs[0].shape[1] == -1:
+                raise RequestError("feature store lookup needs a model with one [batch, features] input")
+            spec = model.inputs[0]
+            try:
+                values = store.features(feature_key, spec.shape[1])
+            except FeatureStoreError as exc:
+                raise RequestError(exc.message, exc.status)
+            parsed.feeds = {spec.name: np.asarray([values], dtype=spec.dtype)}
+            response_params = {"feature_key": feature_key, "features": values}
 
         try:
             results = model.run(parsed.feeds, parsed.output_names)
@@ -232,6 +259,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
         if parsed.id is not None:
             resp["id"] = parsed.id
+        if response_params:
+            resp["parameters"] = response_params
         return resp
 
     # ---------- health ----------

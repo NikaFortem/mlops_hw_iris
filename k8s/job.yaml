@@ -1,0 +1,59 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: model-download
+  labels:
+    app: inference
+spec:
+  backoffLimit: 4
+  template:
+    metadata:
+      labels:
+        app: model-download
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: download
+          # Same image as the service: it already has Python and app/download.py.
+          image: ghcr.io/nikafortem/iris-oip:1.1.0
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "app.download"]
+          env:
+            - name: MODEL_PATH
+              valueFrom:
+                configMapKeyRef:
+                  name: inference-config
+                  key: MODEL_PATH
+            - name: MODEL_URL
+              value: https://huggingface.co/Ritual-Net/iris-classification/resolve/273d867c65e8e5fa5c64c23dcf19738282452beb/iris.onnx
+            - name: MODEL_SHA256
+              value: 2fd989c146a9ae157f3c7844378c9c0250ba395a0e50890bf6d6b26638a7136e
+            # Used only if Hugging Face is unreachable from the cluster.
+            - name: FALLBACK_PATH
+              value: /app/model/iris.onnx
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: model
+              mountPath: /mnt/models
+      volumes:
+        - name: model
+          persistentVolumeClaim:
+            claimName: inference-data

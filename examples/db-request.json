@@ -1,0 +1,6 @@
+{
+  "id": "feature-store-example",
+  "parameters": {
+    "feature_key": "flower:1"
+  }
+}
