@@ -64,8 +64,15 @@ Workflow `.github/workflows/ci.yml` делает следующее:
 
 ## Нагрузочное тестирование
 
+Отчёт лежит в [`loadtest/REPORT.md`](loadtest/REPORT.md), сырые результаты — в `loadtest/results/`.
+
+`loadtest/run.sh` поднимает опубликованный образ с ресурсами как у проверки (`--cpus=4 --memory=16g`).
+Затем прогоняет locust при 10, 50, 100 и 200 одновременных пользователях и снимает `docker stats`.
+После этого `loadtest/make_report.py` собирает таблицы.
+
 ```bash
 pip install locust
-docker run --rm -p 8080:8080 --cpus=4 --memory=16g ghcr.io/<owner>/iris-oip:1.0.0
-locust -f loadtest/locustfile.py --host http://127.0.0.1:8080 --headless -u 100 -r 20 -t 2m --csv loadtest/results/run
+loadtest/run.sh ghcr.io/nikafortem/iris-oip:1.0.0 1   # как в образе: 1 процесс uvicorn
+loadtest/run.sh ghcr.io/nikafortem/iris-oip:1.0.0 4   # для сравнения: 4 процесса
+python loadtest/make_report.py
 ```

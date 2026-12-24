@@ -1,0 +1,4 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+GET,GET /models/iris,LocustBadStatusCode(code=503),289,2026-12-24T21:11:17Z,2026-12-24T21:12:16Z
+POST,POST /infer,CatchResponseError('HTTP 0'),53,2026-12-24T21:11:17Z,2026-12-24T21:11:17Z
+POST,POST /infer,CatchResponseError('HTTP 503'),5503,2026-12-24T21:11:17Z,2026-12-24T21:12:17Z

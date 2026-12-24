@@ -1,0 +1,2 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,POST /infer,CatchResponseError('HTTP 503'),30,2026-12-24T21:04:26Z,2026-12-24T21:05:22Z

@@ -1,0 +1,6 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+GET,GET /models/iris,HTTPConnectionClosed('connection closed.'),574,2026-12-24T21:05:37Z,2026-12-24T21:06:17Z
+GET,GET /models/iris,LocustBadStatusCode(code=503),561,2026-12-24T21:05:31Z,2026-12-24T21:06:07Z
+GET,GET /models/iris,"RetriesExceeded('http://127.0.0.1:8080/v2/models/iris', 0, original=connecting to 127.0.0.1:8080 timed out)",11,2026-12-24T21:06:05Z,2026-12-24T21:06:05Z
+POST,POST /infer,CatchResponseError('HTTP 0'),13562,2026-12-24T21:05:36Z,2026-12-24T21:06:25Z
+POST,POST /infer,CatchResponseError('HTTP 503'),11209,2026-12-24T21:05:31Z,2026-12-24T21:06:07Z
