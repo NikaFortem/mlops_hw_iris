@@ -1,0 +1,6 @@
+# Runtime dependencies baked into the image.
+# Only libraries from the allowed list are installed directly (fastapi, uvicorn, onnx);
+# everything else is their transitive dependency (pydantic, starlette, numpy, protobuf, ...).
+fastapi==0.168.4
+uvicorn==0.58.0
+onnx==1.24.0
