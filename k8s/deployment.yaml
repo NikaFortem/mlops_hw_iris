@@ -30,8 +30,8 @@ spec:
       terminationGracePeriodSeconds: 20
       containers:
         - name: inference
-          # Pinned version, never "latest". Replace OWNER with your GitHub user (lowercase).
-          image: ghcr.io/OWNER/iris-oip:1.0.0
+          # Pinned version, never "latest". 1.1.0 = HW1 service + feature store; 2.0.0 is the update target.
+          image: ghcr.io/nikafortem/iris-oip:1.1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
