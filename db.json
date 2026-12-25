@@ -1,0 +1,16 @@
+{
+  "hostEnv": "REDIS_HOST",
+  "passwordEnv": "REDIS_PASSWORD",
+  "key": "flower:1",
+  "initial": "[-1.0, 0.9, -1.3, -1.3]",
+  "changed": "[1.0, 0.0, 1.0, 1.1]",
+  "output": "output",
+  "before": [0.990301787853241, 0.0072205220349133015, 0.0024777560029178858],
+  "after": [0.0033775405026972294, 0.06526853889226913, 0.9313539266586304],
+  "request": {
+    "inputs": [
+      {"name": "input", "datatype": "FP32", "shape": [1, 4], "data": [-1.0, 0.9, -1.3, -1.3]}
+    ],
+    "parameters": {"feature_key": "flower:1"}
+  }
+}
