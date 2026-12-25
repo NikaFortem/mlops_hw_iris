@@ -6,7 +6,8 @@ the RESP protocol over a plain socket. Only AUTH, SELECT and GET are needed.
 Contract: the key holds a JSON list of feature values for one object, e.g.
     SET flower:1 "[1.038, 0.559, 1.104, 1.712]"
 A request with  "parameters": {"feature_key": "flower:1"}  is answered with
-those features instead of the values in "inputs".
+those features instead of the values in "inputs". If the key is not in Redis,
+the request's own "inputs" are used (or 404 if it has none).
 """
 
 from __future__ import annotations

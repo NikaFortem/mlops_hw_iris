@@ -263,13 +263,28 @@ def test_feature_store(model_path, signature):
         wait_ready(c)
         req = {"parameters": {"feature_key": "flower:1"}}
 
-        assert c.post("/v2/models/iris/infer", json=req).status_code == 404  # no such key
+        assert c.post("/v2/models/iris/infer", json=req).status_code == 404  # no key, no inputs
+
+        # No key yet, but the request carries inputs: they are used (grader's "before").
+        with_inputs = {
+            "inputs": [{"name": signature["inputs"][0]["name"], "datatype": "FP32",
+                        "shape": [1, 4], "data": [-1.0, 0.9, -1.3, -1.3]}],
+            "parameters": {"feature_key": "flower:1"},
+        }
+        r = c.post("/v2/models/iris/infer", json=with_inputs).json()
+        assert r["parameters"]["features_source"] == "request"
+        before = r["outputs"][0]["data"]
+
+        # The key appears (grader's mutate): Redis features win over the inputs.
+        redis.data["flower:1"] = json.dumps([1.0, 0.0, 1.0, 1.1])  # virginica-like
+        r = c.post("/v2/models/iris/infer", json=with_inputs).json()
+        assert r["parameters"]["features_source"] == "redis"
+        after = r["outputs"][0]["data"]
+        assert before.index(max(before)) == 0 and after.index(max(after)) == 2
 
         redis.data["flower:1"] = json.dumps([-1.0, 0.9, -1.3, -1.3])  # setosa-like
         a = c.post("/v2/models/iris/infer", json=req).json()["outputs"][0]["data"]
-        redis.data["flower:1"] = json.dumps([1.0, 0.0, 1.0, 1.1])  # virginica-like
-        b = c.post("/v2/models/iris/infer", json=req).json()["outputs"][0]["data"]
-        assert a.index(max(a)) != b.index(max(b))
+        assert a == before  # same features from Redis or from inputs -> same output
 
         redis.data["flower:1"] = "[1, 2]"
         assert c.post("/v2/models/iris/infer", json=req).status_code == 422

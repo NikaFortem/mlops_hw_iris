@@ -233,9 +233,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             try:
                 values = store.features(feature_key, spec.shape[1])
             except FeatureStoreError as exc:
-                raise RequestError(exc.message, exc.status)
-            parsed.feeds = {spec.name: np.asarray([values], dtype=spec.dtype)}
-            response_params = {"feature_key": feature_key, "features": values}
+                # No features stored under this key yet: answer from the request's
+                # own inputs if it has them, otherwise report the missing key.
+                if exc.status == 404 and spec.name in parsed.feeds:
+                    values = None
+                else:
+                    raise RequestError(exc.message, exc.status)
+            if values is not None:
+                parsed.feeds = {spec.name: np.asarray([values], dtype=spec.dtype)}
+                response_params = {"feature_key": feature_key, "features_source": "redis",
+                                   "features": values}
+            else:
+                response_params = {"feature_key": feature_key, "features_source": "request"}
 
         try:
             results = model.run(parsed.feeds, parsed.output_names)

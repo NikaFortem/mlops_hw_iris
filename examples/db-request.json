@@ -1,5 +1,13 @@
 {
   "id": "feature-store-example",
+  "inputs": [
+    {
+      "name": "input",
+      "datatype": "FP32",
+      "shape": [1, 4],
+      "data": [-1.0, 0.9, -1.3, -1.3]
+    }
+  ],
   "parameters": {
     "feature_key": "flower:1"
   }

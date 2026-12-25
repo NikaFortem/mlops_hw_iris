@@ -11,10 +11,9 @@
 | `k8s/service.yaml` | Service `inference`, ClusterIP, порт 8080 |
 | `k8s/hpa.yaml` | HPA `inference`: от 2 до 3 реплик, порог 50 % CPU |
 | `k8s/secret.yaml` | Secret `inference-db`: заглушка пароля, скрипт курса подставляет временный |
-| `check.yaml` | транспорт, порт, пример запроса, параметры доп. заданий |
-| `db.json` | параметры проверки базы признаков |
+| `check.yaml` | транспорт, порт, пример запроса, параметры доп. заданий (схема восстановлена из скрипта курса) |
 | `examples/request.json` | пример inference-запроса |
-| `examples/db-request.json` | запрос, ответ на который зависит от признаков в Redis |
+| `examples/db-request.json` | запрос с `feature_key`: если ключ есть в Redis, признаки берутся оттуда, иначе из `inputs` |
 
 Образы:
 
@@ -111,11 +110,11 @@ kubectl -n $NS wait --for=condition=ready pod/hw2-check-redis --timeout=120s
 kubectl -n $NS rollout restart deploy/inference && kubectl -n $NS rollout status deploy/inference
 kill %1; kubectl -n $NS port-forward svc/inference 8080:8080 &
 
-kubectl -n $NS exec hw2-check-redis -- redis-cli -a $PASS SET flower:1 '[-1.0, 0.9, -1.3, -1.3]'
+kubectl -n $NS exec hw2-check-redis -- redis-cli -a $PASS DEL flower:1
 curl -s -H 'content-type: application/json' -d @examples/db-request.json localhost:8080/v2/models/iris/infer; echo
 kubectl -n $NS exec hw2-check-redis -- redis-cli -a $PASS SET flower:1 '[1.0, 0.0, 1.0, 1.1]'
 curl -s -H 'content-type: application/json' -d @examples/db-request.json localhost:8080/v2/models/iris/infer; echo
-# Максимум вероятности должен переехать с первого класса (setosa) на третий (virginica)
+# Без ключа ответ по inputs запроса (setosa), после SET — по признакам из Redis (virginica)
 ```
 
 Уборка: `kubectl delete ns hw2-local`.
