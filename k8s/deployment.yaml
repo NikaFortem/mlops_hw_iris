@@ -30,8 +30,8 @@ spec:
       terminationGracePeriodSeconds: 20
       containers:
         - name: inference
-          # Pinned version, never "latest". 1.1.0 = HW1 service + feature store; 2.0.0 is the update target.
-          image: ghcr.io/nikafortem/iris-oip:1.1.0
+          # Pinned version, never "latest". Replace OWNER with your GitHub user (lowercase).
+          image: ghcr.io/OWNER/iris-oip:1.0.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -52,6 +52,10 @@ spec:
                   name: inference-db
                   key: username
                   optional: true
+            # Same password as a mounted file, re-read on every connection:
+            # rotated credentials work without restarting the pod.
+            - name: REDIS_PASSWORD_FILE
+              value: /etc/inference-db/password
           resources:
             requests:
               cpu: 100m
@@ -87,6 +91,9 @@ spec:
               readOnly: true
             - name: tmp
               mountPath: /tmp
+            - name: db-credentials
+              mountPath: /etc/inference-db
+              readOnly: true
       volumes:
         - name: model
           persistentVolumeClaim:
@@ -95,3 +102,7 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 16Mi
+        - name: db-credentials
+          secret:
+            secretName: inference-db
+            optional: true

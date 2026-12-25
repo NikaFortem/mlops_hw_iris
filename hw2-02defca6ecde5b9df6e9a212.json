@@ -1,0 +1,59 @@
+{
+  "user": "viktoria_karpeykina",
+  "index": "",
+  "run": "02defca6ecde5b9df6e9a212",
+  "started": "2026-12-25T21:49:51.714267Z",
+  "score": 12,
+  "max": 13,
+  "stage": "finished",
+  "checks": [
+    {
+      "test": "deployment",
+      "points": 2,
+      "max": 2,
+      "status": "PASS"
+    },
+    {
+      "test": "service",
+      "points": 2,
+      "max": 2,
+      "status": "PASS"
+    },
+    {
+      "test": "probes",
+      "points": 2,
+      "max": 2,
+      "status": "PASS"
+    },
+    {
+      "test": "pvc",
+      "points": 2,
+      "max": 2,
+      "status": "PASS"
+    },
+    {
+      "test": "config",
+      "points": 2,
+      "max": 2,
+      "status": "PASS"
+    },
+    {
+      "test": "update",
+      "points": 1,
+      "max": 1,
+      "status": "PASS"
+    },
+    {
+      "test": "database",
+      "points": 0,
+      "max": 1,
+      "status": "FAIL"
+    },
+    {
+      "test": "hpa",
+      "points": 1,
+      "max": 1,
+      "status": "PASS"
+    }
+  ]
+}

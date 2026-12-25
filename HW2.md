@@ -10,7 +10,9 @@
 | `k8s/deployment.yaml` | Deployment `inference`: 2 реплики, образ `1.1.0`, requests/limits, пробы, PVC с `readOnly` |
 | `k8s/service.yaml` | Service `inference`, ClusterIP, порт 8080 |
 | `k8s/hpa.yaml` | HPA `inference`: от 2 до 3 реплик, порог 50 % CPU |
-| `k8s/secret.yaml` | Secret `inference-db`: заглушка пароля, скрипт курса подставляет временный |
+| `k8s/secret.yaml` | Secret `inference-db`: пароль базы признаков (заглушка, скрипт курса подставляет временный) |
+| `k8s/feature-db-deployment.yaml` | Deployment `feature-db`: тестовая база признаков Redis, пароль из Secret `inference-db` |
+| `k8s/feature-db-service.yaml` | Service `feature-db`, ClusterIP, порт 6379 |
 | `check.yaml` | транспорт, порт, пример запроса, параметры доп. заданий (схема восстановлена из скрипта курса) |
 | `examples/request.json` | пример inference-запроса |
 | `examples/db-request.json` | запрос с `feature_key`: если ключ есть в Redis, признаки берутся оттуда, иначе из `inputs` |
@@ -99,22 +101,21 @@ kubectl -n $NS get hpa inference -w            # REPLICAS 2 -> 3, после о�
 
 ### База признаков (доп. 8) локально
 
+Redis `feature-db` разворачивается вместе со всеми манифестами. Пароль он берёт из Secret `inference-db`,
+сервис — оттуда же: из переменной `REDIS_PASSWORD` и из смонтированного файла `/etc/inference-db/password`.
+Файл перечитывается при каждом подключении, поэтому смена пароля подхватывается без перезапуска.
+
 ```bash
 NS=hw2-local
-PASS=local-test-pass
-kubectl -n $NS create secret generic inference-db --from-literal=password=$PASS \
-  --dry-run=client -o yaml | kubectl -n $NS apply -f -
-kubectl -n $NS run hw2-check-redis --image=redis:7-alpine --port=6379 -- redis-server --requirepass $PASS
-kubectl -n $NS expose pod hw2-check-redis --port=6379
-kubectl -n $NS wait --for=condition=ready pod/hw2-check-redis --timeout=120s
-kubectl -n $NS rollout restart deploy/inference && kubectl -n $NS rollout status deploy/inference
-kill %1; kubectl -n $NS port-forward svc/inference 8080:8080 &
+kubectl -n $NS rollout status deploy/feature-db
+kubectl -n $NS port-forward svc/inference 8080:8080 &
 
-kubectl -n $NS exec hw2-check-redis -- redis-cli -a $PASS DEL flower:1
+# Ключа нет: ответ по inputs запроса (setosa)
+kubectl -n $NS exec deploy/feature-db -c redis -- redis-cli DEL flower:1
 curl -s -H 'content-type: application/json' -d @examples/db-request.json localhost:8080/v2/models/iris/infer; echo
-kubectl -n $NS exec hw2-check-redis -- redis-cli -a $PASS SET flower:1 '[1.0, 0.0, 1.0, 1.1]'
+# Признаки в базе: ответ по ним (virginica)
+kubectl -n $NS exec deploy/feature-db -c redis -- redis-cli SET flower:1 '[1.0, 0.0, 1.0, 1.1]'
 curl -s -H 'content-type: application/json' -d @examples/db-request.json localhost:8080/v2/models/iris/infer; echo
-# Без ключа ответ по inputs запроса (setosa), после SET — по признакам из Redis (virginica)
 ```
 
 Уборка: `kubectl delete ns hw2-local`.

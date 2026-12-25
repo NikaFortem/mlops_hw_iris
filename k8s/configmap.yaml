@@ -9,7 +9,7 @@ data:
   MODEL_NAME: iris
   # File on the PVC "inference-data" that the Job "model-download" fills.
   MODEL_PATH: /mnt/models/iris.onnx
-  # Feature store (extra task 8). The grader's Redis service is assumed to be
-  # called "hw2-check-redis"; the password comes from the Secret "inference-db".
-  REDIS_HOST: hw2-check-redis
+  # Feature store (extra task 8): Redis from k8s/feature-db-*.yaml;
+  # the password comes from the Secret "inference-db".
+  REDIS_HOST: feature-db
   REDIS_PORT: "6379"

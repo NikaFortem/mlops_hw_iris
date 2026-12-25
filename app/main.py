@@ -120,7 +120,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     store = (
         RedisFeatureStore(settings.redis_host, settings.redis_port, settings.redis_db,
                           settings.redis_username, settings.redis_password,
-                          settings.redis_timeout, settings.feature_key_prefix)
+                          settings.redis_timeout, settings.feature_key_prefix,
+                          settings.redis_password_file)
         if settings.redis_host else None
     )
 

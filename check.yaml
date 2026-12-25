@@ -10,4 +10,15 @@ updateImage: ghcr.io/nikafortem/iris-oip:2.0.0
 # Extra 7: HPA from 2 to 3 replicas by CPU (k8s/hpa.yaml).
 hpa: true
 
-# Extra 8: feature store parameters are in db.json.
+# Extra 8: feature store = Deployment feature-db (Redis, password from Secret inference-db).
+# Before `mutate` the key is absent and the service answers from the request inputs
+# (setosa); `mutate` runs in the redis container and stores virginica-like features.
+db:
+  request: examples/db-request.json
+  deployment: feature-db
+  container: redis
+  keys: [password]
+  mutate: ["redis-cli", "SET", "flower:1", "[1.0, 0.0, 1.0, 1.1]"]
+  output: output
+  before: [0.990301787853241, 0.0072205220349133015, 0.0024777560029178858]
+  after: [0.0033775405026972294, 0.06526853889226913, 0.9313539266586304]

@@ -41,6 +41,7 @@ class Settings:
     redis_db: int
     redis_username: str
     redis_password: str
+    redis_password_file: str
     redis_timeout: float
     feature_key_prefix: str
 
@@ -63,6 +64,9 @@ class Settings:
             redis_db=_int("REDIS_DB", 0),
             redis_username=os.getenv("REDIS_USERNAME", ""),
             redis_password=os.getenv("REDIS_PASSWORD", ""),
+            # A mounted Secret file is re-read on every connection, so rotated
+            # credentials are picked up without restarting the pod.
+            redis_password_file=os.getenv("REDIS_PASSWORD_FILE", ""),
             redis_timeout=_float("REDIS_TIMEOUT", 2.0),
             feature_key_prefix=os.getenv("FEATURE_KEY_PREFIX", ""),
         )

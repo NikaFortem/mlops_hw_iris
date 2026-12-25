@@ -67,17 +67,30 @@ class _Reader:
 
 class RedisFeatureStore:
     def __init__(self, host: str, port: int, db: int, username: str, password: str,
-                 timeout: float, key_prefix: str = ""):
+                 timeout: float, key_prefix: str = "", password_file: str = ""):
         self.host, self.port, self.db = host, port, db
-        self.username, self.password = username, password
+        self.username, self._password = username, password
         self.timeout, self.key_prefix = timeout, key_prefix
+        self.password_file = password_file
+
+    @property
+    def password(self) -> str:
+        """Password from the mounted Secret file if present, else from the env var."""
+        if self.password_file:
+            try:
+                with open(self.password_file, encoding="utf-8") as f:
+                    return f.read().strip()
+            except OSError:
+                pass
+        return self._password
 
     def get(self, key: str) -> bytes | None:
         try:
             with socket.create_connection((self.host, self.port), timeout=self.timeout) as sock:
                 reader = _Reader(sock)
-                if self.password:
-                    args = ("AUTH", self.username, self.password) if self.username else ("AUTH", self.password)
+                password = self.password
+                if password:
+                    args = ("AUTH", self.username, password) if self.username else ("AUTH", password)
                     sock.sendall(_encode(*args))
                     reader.reply()
                 if self.db:

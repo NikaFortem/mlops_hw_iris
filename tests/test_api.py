@@ -255,7 +255,7 @@ class FakeRedis:
                 conn.sendall(b"$-1\r\n" if v is None else f"${len(v)}\r\n{v}\r\n".encode())
 
 
-def test_feature_store(model_path, signature):
+def test_feature_store(model_path, signature, tmp_path):
     redis = FakeRedis("s3cret")
     settings = make_settings(model_path, redis_host="127.0.0.1", redis_port=redis.port,
                              redis_password="s3cret")
@@ -288,6 +288,18 @@ def test_feature_store(model_path, signature):
 
         redis.data["flower:1"] = "[1, 2]"
         assert c.post("/v2/models/iris/infer", json=req).status_code == 422
+
+    # Password rotated in the mounted Secret file: picked up without a restart.
+    redis.data["flower:1"] = json.dumps([1.0, 0.0, 1.0, 1.1])
+    pw_file = tmp_path / "redis-password"
+    pw_file.write_text("old\n")
+    rotating = make_settings(model_path, redis_host="127.0.0.1", redis_port=redis.port,
+                             redis_password="", redis_password_file=str(pw_file))
+    with TestClient(create_app(rotating)) as c:
+        wait_ready(c)
+        assert c.post("/v2/models/iris/infer", json=req).status_code == 503  # wrong password
+        pw_file.write_text("s3cret\n")
+        assert c.post("/v2/models/iris/infer", json=req).status_code == 200
 
     wrong = make_settings(model_path, redis_host="127.0.0.1", redis_port=redis.port, redis_password="nope")
     with TestClient(create_app(wrong)) as c:
